@@ -19,6 +19,8 @@ I1 的分页修复示例使用本地 Git 和 Python。在项目根目录运行 `
 
 模型适配的离线验收：运行 `python3 -m examples.pagination.model_adapter_demo`，通过本地模拟 API 验证样例源码、预设 Feedback 和补丁输出。该演示不调用真实模型；验收步骤与联调边界见 [模型适配验收说明](docs/model-adapter.md)。
 
+运行 `python3 -m examples.pagination.demo --scenario strong-failure` 可查看升级后仍未通过验证而停止的记录。命令以退出码 1 表示未通过。
+
 ## 模块接口
 
 | 模块 | 输入与输出 |
