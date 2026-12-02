@@ -44,6 +44,15 @@ class I1ContractTests(unittest.TestCase):
         )
         self.assertEqual(run.attempts[-1].check.kind, "test_failed")
 
+    def test_strong_failure_scenario_can_start_directly_on_strong(self):
+        run = run_demo(threshold=0.25, scenario="strong-failure")
+
+        self.assertEqual(run.route.model, "strong")
+        self.assertEqual(run.status, "failed")
+        self.assertEqual(len(run.attempts), 1)
+        self.assertEqual(run.attempts[0].decision, "stop")
+        self.assertEqual(run.attempts[0].reason, "strong_verification_failed")
+
     def test_verifier_environment_error_stops_without_escalating(self):
         fast = Mock(return_value=ModelReply("fast", "patch"))
         strong = Mock()

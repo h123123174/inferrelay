@@ -11,7 +11,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 from hybrid_inference.contracts import Check, Feedback, Model, ModelReply, Run, SourceFile, Task
-from hybrid_inference.core import ThresholdRouter, run_task
+from hybrid_inference.core import CodingTaskRouter, run_task
 
 
 FIXTURE = Path(__file__).resolve().parent
@@ -81,13 +81,13 @@ def fixture_model(name: str, filename: str) -> Model:
     return generate
 
 
-def run_demo(*, scenario: str = "success") -> Run:
+def run_demo(*, threshold: float = 0.7, scenario: str = "success") -> Run:
     if scenario not in ("success", "strong-failure"):
         raise ValueError(f"Unknown scenario: {scenario}")
     task = load_task()
     return run_task(
         task,
-        router=ThresholdRouter(0.7),
+        router=CodingTaskRouter(threshold),
         models={
             "fast": fixture_model("fixture-fast", "partial.patch"),
             "strong": fixture_model(
@@ -101,9 +101,12 @@ def run_demo(*, scenario: str = "success") -> Run:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--threshold", type=float, default=0.7, help="Minimum score for a strong start.")
     parser.add_argument("--scenario", choices=("success", "strong-failure"), default="success")
     args = parser.parse_args()
-    result = run_demo(scenario=args.scenario)
+    if not 0 <= args.threshold <= 1:
+        parser.error("--threshold must be between 0 and 1")
+    result = run_demo(threshold=args.threshold, scenario=args.scenario)
     print(json.dumps(asdict(result), indent=2))
     return 0 if result.status == "passed" else 1
 
