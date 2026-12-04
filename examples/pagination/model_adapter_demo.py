@@ -20,7 +20,7 @@ def preset_feedback() -> Feedback:
         (FIXTURE / "partial.patch").read_text(encoding="utf-8"),
         Check(
             False, "test_failed:test_invalid_page,test_invalid_page_size",
-            "Failing pagination checks: test_invalid_page, test_invalid_page_size",
+            "Failing checks: test_invalid_page, test_invalid_page_size",
             "test_failed",
         ),
     )
