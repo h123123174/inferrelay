@@ -8,10 +8,10 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
-from tempfile import TemporaryDirectory
 
 from hybrid_inference.contracts import Check, Feedback, Model, ModelReply, Run, SourceFile, Task
 from hybrid_inference.core import CodingTaskRouter, run_task
+from hybrid_inference.verifier import GitPatchVerifier
 
 
 FIXTURE = Path(__file__).resolve().parent
@@ -33,43 +33,33 @@ def load_task() -> Task:
     )
 
 
+def run_pagination_checks(workspace: Path) -> list[str]:
+    """Run the bundled checks for candidates supplied by the offline demos."""
+    shutil.copyfile(FIXTURE / "pagination_checks.py", workspace / "pagination_checks.py")
+    result = subprocess.run(
+        [sys.executable, "pagination_checks.py"],
+        cwd=workspace, text=True, encoding="utf-8",
+        capture_output=True, check=True, timeout=10,
+    )
+    try:
+        failed_ids = json.loads(result.stdout)
+    except json.JSONDecodeError as error:
+        raise OSError("Invalid pagination check output.") from error
+    if not isinstance(failed_ids, list) or any(not isinstance(item, str) for item in failed_ids):
+        raise OSError("Invalid pagination check output.")
+    return failed_ids
+
+
+pagination_verifier = GitPatchVerifier({"pagination_unit_tests": run_pagination_checks})
+
+
 def verify_fixture(task: Task, candidate: str) -> Check:
     if candidate not in (
         (FIXTURE / "partial.patch").read_text(encoding="utf-8"),
         (FIXTURE / "complete.patch").read_text(encoding="utf-8"),
     ):
         return Check(False, "unknown_fixture_patch", "Select a bundled patch.", "candidate_error")
-
-    try:
-        with TemporaryDirectory(prefix="inferrelay-pagination-") as directory:
-            workspace = Path(directory)
-            for source in task.files:
-                (workspace / source.path).write_text(source.text, encoding="utf-8")
-            shutil.copyfile(FIXTURE / "pagination_checks.py", workspace / "pagination_checks.py")
-
-            subprocess.run(
-                ["git", "apply", "--whitespace=error", "-"],
-                cwd=workspace, input=candidate, text=True, encoding="utf-8",
-                capture_output=True, check=True, timeout=10,
-            )
-            checks = subprocess.run(
-                [sys.executable, "pagination_checks.py"],
-                cwd=workspace, text=True, encoding="utf-8", capture_output=True,
-                check=True, timeout=10,
-            )
-            failed_ids = json.loads(checks.stdout)
-    except (OSError, subprocess.SubprocessError, json.JSONDecodeError) as error:
-        detail = error.stderr if isinstance(error, subprocess.CalledProcessError) else None
-        detail = detail or str(error)
-        return Check(False, "fixture_execution_error", detail.strip(), "environment_error")
-
-    if failed_ids:
-        joined_ids = ",".join(failed_ids)
-        return Check(
-            False, f"test_failed:{joined_ids}",
-            "Failing pagination checks: " + ", ".join(failed_ids), "test_failed",
-        )
-    return Check(True, "passed", "All pagination checks passed.")
+    return pagination_verifier(task, candidate)
 
 
 def fixture_model(name: str, filename: str) -> Model:

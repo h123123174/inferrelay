@@ -40,7 +40,7 @@ flowchart LR
 
 - `Task` 的 `task_id` 用于标识任务。`base_revision` 标识候选补丁所针对的固定源码版本，在本例中取样例版本 `pagination-v1`。`files` 提供模型要读取的源码快照，`allowed_paths` 列出允许修改的相对路径，`check_ids` 列出应运行的检查标识。
 - 编码任务的 `ModelReply.text` 存放原始 unified diff。每轮候选都针对同一份基线。修订时，模型读取上一轮补丁和反馈，返回覆盖本轮全部修改的完整补丁。
-- 每次验证都从一份干净的基线开始。通用验证器负责限制补丁允许修改的文件，并把 `check_ids` 映射到已配置的检查。此版分页演示只接收两份随仓库提供的补丁，使用本地 Git 和 Python 运行检查。
+- `GitPatchVerifier` 每次从干净源码创建临时工作区，先将补丁应用到 Git 索引。它检查实际改动是否只涉及 `allowed_paths` 内的现有普通文件，再把候选内容交给 `check_ids` 指定的检查。首版按原始 unified diff 交给 Git 解析。
 
 | `Check.kind` | 含义 | 调度行为 |
 | --- | --- | --- |
@@ -64,3 +64,7 @@ flowchart LR
 运行 `python3 -m examples.pagination.demo --scenario strong-failure` 可查看停止路径：强模型也返回未通过检查的 `partial.patch`，最后一轮记录 `stop` 和 `strong_verification_failed`，`Run.status` 为 `failed` 且不返回补丁。此命令以退出码 1 表示任务未通过。
 
 运行 `python3 -m unittest discover -s tests -v` 可验证该轨迹和原型的其他行为。组员可以按表中接口替换各自的实现，再由负责人对共享样例做集成验收。
+
+Issue #3 的接口验收可以单独运行 `python3 -m unittest discover -s tests -p test_patch_verifier.py -v`。它使用仓库的部分补丁、完整补丁和测试内手写的候选，验证补丁结果、失败分类和 `Feedback` 交接。
+
+离线演示执行仓库自带的可信候选。临时工作区让每轮从同一基线开始。检查执行方式由配置的 runner 决定，接入真实模型生成的补丁时需配置隔离执行的 runner。
